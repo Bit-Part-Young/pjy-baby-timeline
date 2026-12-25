@@ -12,6 +12,11 @@ const state = {
   activeDate: null,
   stackIndexByDate: new Map(),
   expandedDates: new Set(),
+  celebratedDates: new Set(),
+  calendar: {
+    year: 2026,
+    month: 11, // 0-indexed (11 = Dec)
+  },
   lightbox: {
     photos: [],
     index: 0,
@@ -22,6 +27,8 @@ const state = {
     totalLength: 0,
     nodeLengths: [],
     nodePaths: [],
+    nodePoints: [],
+    activeHalo: null,
     progressPaths: [],
   },
 };
@@ -31,7 +38,19 @@ const els = {
   siteSubtitle: document.getElementById('siteSubtitle'),
   mobileTitle: document.getElementById('mobileTitle'),
   mobileSubtitle: document.getElementById('mobileSubtitle'),
-  mobileDateStrip: document.getElementById('mobileDateStrip'),
+  mobileCalendarBtn: document.getElementById('mobileCalendarBtn'),
+  mobileCalendarLabel: document.getElementById('mobileCalendarLabel'),
+  desktopCalendarBtn: document.getElementById('desktopCalendarBtn'),
+  calendarBackdrop: document.getElementById('calendarBackdrop'),
+  calendarPopover: document.getElementById('calendarPopover'),
+  calPrevMonth: document.getElementById('calPrevMonth'),
+  calNextMonth: document.getElementById('calNextMonth'),
+  calMonthTitle: document.getElementById('calMonthTitle'),
+  calCloseBtn: document.getElementById('calCloseBtn'),
+  calQuickMonths: document.getElementById('calQuickMonths'),
+  calGrid: document.getElementById('calGrid'),
+  crayonTurbulence: document.getElementById('crayonTurbulence'),
+  crayonDisplacement: document.getElementById('crayonDisplacement'),
   timelineSvg: document.getElementById('timelineSvg'),
   basePathGroup: document.getElementById('basePathGroup'),
   progressPathGroup: document.getElementById('progressPathGroup'),
@@ -237,7 +256,7 @@ function renderSketchTimeline(days) {
   svg.setAttribute('viewBox', `0 0 ${width} ${totalHeight}`);
 
   // Organic winding horizontal pattern inspired by the reference curve
-  const xPattern = [104, 152, 128, 174, 134, 108, 162];
+  const xPattern = [122, 166, 154, 182, 146, 126, 170];
   const nodePoints = days.map((day, idx) => {
     const baseX = xPattern[idx % xPattern.length];
     const wave = idx >= xPattern.length ? Math.sin(idx * 1.3) * 14 : 0;
@@ -302,6 +321,7 @@ function renderSketchTimeline(days) {
     'stroke-linecap': 'round',
     'stroke-linejoin': 'round',
     opacity: '0.82',
+    class: 'timeline-arrow-float',
   });
   baseGroup.append(baseMain, baseDry, arrowPath);
 
@@ -330,20 +350,49 @@ function renderSketchTimeline(days) {
   });
   progressGroup.append(progMain, progDry);
 
-  // 3. Hand-drawn node circles + HTML date labels
+  // 3. Hand-drawn node circles + active breathing halo + milestone aura + HTML labels
   const nodeLengths = [];
   const nodePaths = [];
+
+  const activeHalo = createSvgEl('circle', {
+    cx: nodePoints[0].x.toFixed(1),
+    cy: nodePoints[0].y.toFixed(1),
+    r: '11.5',
+    fill: 'none',
+    stroke: '#c94c34',
+    'stroke-width': '1.2',
+    'stroke-dasharray': '2.5 3',
+    class: 'node-active-halo',
+  });
+  nodesGroup.appendChild(activeHalo);
 
   nodePoints.forEach((pt, idx) => {
     const arcLen = findArcLengthForPoint(baseMain, pt.x, pt.y);
     nodeLengths.push(arcLen);
 
+    const isMilestone = Boolean(pt.day.milestone);
+
+    if (isMilestone) {
+      const aura = createSvgEl('circle', {
+        cx: pt.x.toFixed(1),
+        cy: pt.y.toFixed(1),
+        r: '11.8',
+        fill: 'rgba(200, 145, 58, 0.08)',
+        stroke: '#c8913a',
+        'stroke-width': '1.3',
+        'stroke-dasharray': '2.4 2.8',
+        class: 'node-milestone-aura',
+      });
+      nodesGroup.appendChild(aura);
+    }
+
     const circlePath = createSvgEl('path', {
-      d: buildHandCirclePath(pt.x, pt.y, 6.2, idx + 1),
-      fill: 'rgba(236, 232, 223, 0.55)',
-      stroke: '#48443e',
-      'stroke-width': '1.7',
+      d: buildHandCirclePath(pt.x, pt.y, isMilestone ? 6.8 : 6.2, idx + 1),
+      fill: isMilestone ? 'rgba(250, 245, 232, 0.92)' : 'rgba(236, 232, 223, 0.55)',
+      stroke: isMilestone ? '#c8913a' : '#48443e',
+      'stroke-width': isMilestone ? '2' : '1.7',
       'stroke-linecap': 'round',
+      class: 'node-circle-path',
     });
     nodesGroup.appendChild(circlePath);
     nodePaths.push(circlePath);
@@ -365,9 +414,14 @@ function renderSketchTimeline(days) {
         ? `<span class="label-stack-pill">· ${photoCount}张</span>`
         : '';
 
+    const milestoneTag = isMilestone
+      ? `<span class="label-milestone-tag">${escapeHtml(pt.day.milestone.shortLabel || pt.day.milestone.label)}</span>`
+      : '';
+
     btn.innerHTML = `
       <span class="label-date">${formatDotDate(pt.day.date)}</span>
       <span class="label-sub">${age.shortLabel}${stackPill}</span>
+      ${milestoneTag}
     `;
 
     btn.addEventListener('click', () => {
@@ -384,6 +438,8 @@ function renderSketchTimeline(days) {
     totalLength,
     nodeLengths,
     nodePaths,
+    nodePoints,
+    activeHalo,
     progressPaths: [progMain, progDry],
   };
 
@@ -436,12 +492,27 @@ function updateScrollProgress() {
     p.setAttribute('stroke-dashoffset', dashOffset.toFixed(1));
   }
 
-  // Color passed nodes terracotta red, upcoming nodes charcoal
+  // Color passed nodes terracotta red (milestones keep warm gold accent), upcoming nodes charcoal
+  const { nodePoints, activeHalo } = state.svgMetrics;
   nodePaths.forEach((nodePath, idx) => {
     const passed = idx <= activeIdx;
-    nodePath.setAttribute('stroke', passed ? '#c94c34' : '#48443e');
-    nodePath.setAttribute('stroke-width', idx === activeIdx ? '2.1' : '1.6');
+    const isMilestone = Boolean(days[idx]?.milestone);
+    const strokeColor = isMilestone
+      ? passed
+        ? '#c94c34'
+        : '#c8913a'
+      : passed
+      ? '#c94c34'
+      : '#48443e';
+    nodePath.setAttribute('stroke', strokeColor);
+    nodePath.setAttribute('stroke-width', idx === activeIdx ? '2.2' : isMilestone ? '1.9' : '1.6');
+    nodePath.classList.toggle('is-active-node', idx === activeIdx);
   });
+
+  if (activeHalo && nodePoints[activeIdx]) {
+    activeHalo.setAttribute('cx', nodePoints[activeIdx].x.toFixed(1));
+    activeHalo.setAttribute('cy', nodePoints[activeIdx].y.toFixed(1));
+  }
 
   const activeDate = days[activeIdx]?.date;
   if (activeDate && activeDate !== state.activeDate) {
@@ -449,9 +520,7 @@ function updateScrollProgress() {
     document.querySelectorAll('.timeline-label-btn').forEach((btn) => {
       btn.classList.toggle('is-active', btn.dataset.date === activeDate);
     });
-    document.querySelectorAll('.mobile-pill').forEach((pill) => {
-      pill.classList.toggle('is-active', pill.dataset.date === activeDate);
-    });
+    updateMobileCalendarLabel(activeDate);
   }
 }
 
@@ -603,15 +672,86 @@ function cycleStack(dateStr, nextIndex = null) {
   }
 }
 
+function buildMilestonePlaceholderMarkup(day) {
+  const label = day.milestone?.label || 'Special Day';
+  return `
+    <div class="milestone-placeholder-card">
+      <div class="milestone-placeholder-kicker">✦ MILESTONE ✦</div>
+      <div class="milestone-placeholder-headline">${escapeHtml(label)}</div>
+      <p class="milestone-placeholder-sub">上传 ${formatDotDate(day.date)} 的照片至 R2 后将自动展示</p>
+    </div>
+  `;
+}
+
+function triggerMilestoneConfetti(articleEl) {
+  if (!articleEl) return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    return;
+  }
+
+  // Remove any previous confetti layer so rapid clicks replay cleanly
+  const old = articleEl.querySelector('.confetti-layer');
+  if (old) old.remove();
+
+  const layer = document.createElement('div');
+  layer.className = 'confetti-layer';
+  layer.setAttribute('aria-hidden', 'true');
+
+  // Warm Morandi paper palette matching the sketchbook aesthetic
+  const colors = ['#d49b4b', '#c94c34', '#e3b28c', '#8fa89b', '#d98a6c'];
+  const count = 22;
+
+  for (let i = 0; i < count; i++) {
+    const isStar = i % 4 === 0;
+    const piece = document.createElement('span');
+    piece.className = `confetti-piece ${isStar ? 'confetti-star' : 'confetti-rect'}`;
+    if (isStar) piece.textContent = '✦';
+
+    const left = 6 + Math.random() * 84;
+    const dx = (Math.random() - 0.5) * 70;
+    const dy = 120 + Math.random() * 110;
+    const rot = (Math.random() - 0.5) * 320;
+    const dur = 2.2 + Math.random() * 1.4;
+    const delay = Math.random() * 0.45;
+    const color = colors[i % colors.length];
+
+    piece.style.left = `${left.toFixed(1)}%`;
+    piece.style.setProperty('--dx', `${dx.toFixed(1)}px`);
+    piece.style.setProperty('--dy', `${dy.toFixed(1)}px`);
+    piece.style.setProperty('--rot', `${rot.toFixed(0)}deg`);
+    piece.style.setProperty('--dur', `${dur.toFixed(2)}s`);
+    piece.style.setProperty('--delay', `${delay.toFixed(2)}s`);
+    piece.style.setProperty('--color', color);
+    if (!isStar) {
+      piece.style.setProperty('--w', `${5 + Math.floor(Math.random() * 4)}px`);
+      piece.style.setProperty('--h', `${3 + Math.floor(Math.random() * 3)}px`);
+    } else {
+      piece.style.setProperty('--size', `${9 + Math.floor(Math.random() * 4)}px`);
+    }
+
+    layer.appendChild(piece);
+  }
+
+  articleEl.appendChild(layer);
+  window.setTimeout(() => {
+    layer.remove();
+  }, 4200);
+}
+
 function rerenderDayPhotoArea(day) {
   const entryEl = document.getElementById(`day-${day.date}`);
   if (!entryEl) return;
   const mediaSlot = entryEl.querySelector('.entry-media');
   if (!mediaSlot) return;
-  mediaSlot.innerHTML =
-    day.photos.length > 1
-      ? buildMultiPhotoMarkup(day)
-      : buildSinglePhotoMarkup(day, day.photos[0]);
+  if (day.photos.length > 1) {
+    mediaSlot.innerHTML = buildMultiPhotoMarkup(day);
+  } else if (day.photos.length === 1) {
+    mediaSlot.innerHTML = buildSinglePhotoMarkup(day, day.photos[0]);
+  } else if (day.milestone) {
+    mediaSlot.innerHTML = buildMilestonePlaceholderMarkup(day);
+  } else {
+    mediaSlot.innerHTML = '';
+  }
 }
 
 function renderJournalStream(days) {
@@ -636,26 +776,41 @@ function renderJournalStream(days) {
     const rightMeta =
       count > 1
         ? `${timeSummary ? timeSummary + ' · ' : ''}${count} 张叠放`
-        : `${timeSummary ? timeSummary + ' · ' : ''}1 张`;
+        : count === 1
+        ? `${timeSummary ? timeSummary + ' · ' : ''}1 张`
+        : day.milestone
+        ? '特别纪念日'
+        : '';
 
     const article = document.createElement('article');
-    article.className = 'day-entry';
+    article.className = `day-entry${day.milestone ? ' is-milestone' : ''}`;
     article.id = `day-${day.date}`;
     article.dataset.date = day.date;
+
+    const milestoneBadgeHtml = day.milestone
+      ? `<button class="milestone-stamp" type="button" data-replay-milestone="${day.date}" title="点击重放庆祝动效"><span class="milestone-stamp-star" aria-hidden="true">✦</span>${escapeHtml(day.milestone.label)}</button>`
+      : '';
 
     const noteHtml = day.note
       ? `<p class="entry-note">${renderNoteWithHighlight(day.note, day.highlight)}</p>`
       : '';
 
-    const mediaHtml =
-      count > 1
-        ? buildMultiPhotoMarkup(day)
-        : buildSinglePhotoMarkup(day, day.photos[0]);
+    let mediaHtml = '';
+    if (count > 1) {
+      mediaHtml = buildMultiPhotoMarkup(day);
+    } else if (count === 1) {
+      mediaHtml = buildSinglePhotoMarkup(day, day.photos[0]);
+    } else if (day.milestone) {
+      mediaHtml = buildMilestonePlaceholderMarkup(day);
+    }
 
     article.innerHTML = `
       <header class="entry-meta-block">
         <div class="entry-meta-row">
-          <h2 class="entry-title">${escapeHtml(day.title)}</h2>
+          <div class="entry-title-group">
+            <h2 class="entry-title">${escapeHtml(day.title)}</h2>
+            ${milestoneBadgeHtml}
+          </div>
           <time class="entry-date" datetime="${day.date}">${formatDotDate(day.date)}</time>
         </div>
         <div class="entry-meta-row">
@@ -674,39 +829,152 @@ function renderJournalStream(days) {
 
   stream.appendChild(fragment);
 
-  // Subtle entrance reveal
+  // Subtle entrance reveal + one-time gentle confetti when a milestone enters view
   const observer = new IntersectionObserver(
     (entries) => {
       entries.forEach((entry) => {
         if (entry.isIntersecting) {
           entry.target.classList.add('is-visible');
+          const dateStr = entry.target.dataset.date;
+          const day = state.days.find((d) => d.date === dateStr);
+          if (
+            day?.milestone?.effect === 'confetti' &&
+            !state.celebratedDates.has(dateStr)
+          ) {
+            state.celebratedDates.add(dateStr);
+            window.setTimeout(() => triggerMilestoneConfetti(entry.target), 260);
+          }
           observer.unobserve(entry.target);
         }
       });
     },
-    { threshold: 0.08, rootMargin: '0px 0px -30px 0px' }
+    { threshold: 0.14, rootMargin: '0px 0px -30px 0px' }
   );
 
   stream.querySelectorAll('.day-entry').forEach((el) => observer.observe(el));
 }
 
-function renderMobileStrip(days) {
-  els.mobileDateStrip.innerHTML = '';
-  days.forEach((day) => {
-    const pill = document.createElement('button');
-    pill.type = 'button';
-    pill.className = 'mobile-pill';
-    pill.dataset.date = day.date;
-    const countSuffix = day.photos.length > 1 ? ` (${day.photos.length})` : '';
-    pill.textContent = `${formatDotDate(day.date)}${countSuffix}`;
-    pill.addEventListener('click', () => {
-      const targetEl = document.getElementById(`day-${day.date}`);
-      if (targetEl) {
-        targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    });
-    els.mobileDateStrip.appendChild(pill);
+/* =========================================
+   Collapsible Mini Calendar (Desktop & Mobile)
+   ========================================= */
+function updateMobileCalendarLabel(dateStr) {
+  if (!dateStr || !els.mobileCalendarLabel) return;
+  const [y, m] = dateStr.split('-');
+  els.mobileCalendarLabel.textContent = `${y}年${Number(m)}月`;
+}
+
+function getRecordedMonths() {
+  const set = new Set();
+  state.days.forEach((d) => {
+    const [y, m] = d.date.split('-');
+    set.add(`${y}-${m}`);
   });
+  return Array.from(set).sort((a, b) => b.localeCompare(a));
+}
+
+function renderCalendar() {
+  const { year, month } = state.calendar;
+  els.calMonthTitle.textContent = `${year}年${month + 1}月`;
+
+  // Quick-jump month chips for months that have entries
+  const months = getRecordedMonths();
+  const currentKey = `${year}-${String(month + 1).padStart(2, '0')}`;
+  els.calQuickMonths.innerHTML = months
+    .map((ym) => {
+      const [y, m] = ym.split('-');
+      const active = ym === currentKey ? ' is-current' : '';
+      return `<button type="button" class="cal-month-chip${active}" data-cal-ym="${ym}">${y}.${m}</button>`;
+    })
+    .join('');
+
+  // Map date -> day object for fast lookup
+  const dayMap = new Map(state.days.map((d) => [d.date, d]));
+
+  const firstDayOfWeek = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+  let cellsHtml = '';
+  for (let i = 0; i < firstDayOfWeek; i++) {
+    cellsHtml += '<span class="cal-cell is-empty"></span>';
+  }
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const entry = dayMap.get(dateStr);
+    const isActive = dateStr === state.activeDate;
+
+    if (entry) {
+      const count = entry.photos.length;
+      const isMilestone = Boolean(entry.milestone);
+      const countBadge = count > 1 ? `<span class="cal-cell-count">${count}</span>` : '';
+      const marker = isMilestone
+        ? '<span class="cal-cell-star" aria-hidden="true">✦</span>'
+        : '<span class="cal-cell-dot" aria-hidden="true"></span>';
+
+      cellsHtml += `
+        <button
+          type="button"
+          class="cal-cell has-entry${isActive ? ' is-active-date' : ''}"
+          data-cal-date="${dateStr}"
+          title="${escapeHtml(entry.title)}"
+        >
+          ${countBadge}
+          <span>${d}</span>
+          ${marker}
+        </button>
+      `;
+    } else {
+      cellsHtml += `<span class="cal-cell">${d}</span>`;
+    }
+  }
+
+  els.calGrid.innerHTML = cellsHtml;
+}
+
+function openCalendar() {
+  const refDate = state.activeDate || getOrderedDays()[0]?.date;
+  if (refDate) {
+    const [y, m] = refDate.split('-').map(Number);
+    state.calendar = { year: y, month: m - 1 };
+  }
+  renderCalendar();
+  els.calendarBackdrop.hidden = false;
+  els.mobileCalendarBtn?.setAttribute('aria-expanded', 'true');
+  els.desktopCalendarBtn?.setAttribute('aria-expanded', 'true');
+}
+
+function closeCalendar() {
+  els.calendarBackdrop.hidden = true;
+  els.mobileCalendarBtn?.setAttribute('aria-expanded', 'false');
+  els.desktopCalendarBtn?.setAttribute('aria-expanded', 'false');
+}
+
+function shiftCalendarMonth(delta) {
+  let { year, month } = state.calendar;
+  month += delta;
+  if (month < 0) {
+    month = 11;
+    year -= 1;
+  } else if (month > 11) {
+    month = 0;
+    year += 1;
+  }
+  state.calendar = { year, month };
+  renderCalendar();
+}
+
+function startSubtlePencilBreath() {
+  if (!els.crayonTurbulence || !els.crayonDisplacement) return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    return;
+  }
+  let frame = 0;
+  window.setInterval(() => {
+    if (document.hidden) return;
+    frame = (frame + 1) % 2;
+    els.crayonTurbulence.setAttribute('seed', frame === 0 ? '7' : '11');
+    els.crayonDisplacement.setAttribute('scale', frame === 0 ? '2.2' : '2.45');
+  }, 2800);
 }
 
 function renderStats(days) {
@@ -730,8 +998,10 @@ function renderAll() {
 
   renderJournalStream(days);
   renderSketchTimeline(days);
-  renderMobileStrip(days);
   renderStats(days);
+  if (days[0]?.date) {
+    updateMobileCalendarLabel(state.activeDate || days[0].date);
+  }
 
   requestAnimationFrame(() => updateScrollProgress());
 }
@@ -894,6 +1164,13 @@ async function confirmAddFiles() {
 function bindEvents() {
   // Delegated interactions inside journal stream
   els.journalStream.addEventListener('click', (e) => {
+    const milestoneBtn = e.target.closest('[data-replay-milestone]');
+    if (milestoneBtn) {
+      const articleEl = milestoneBtn.closest('.day-entry');
+      triggerMilestoneConfetti(articleEl);
+      return;
+    }
+
     const lightboxTrigger = e.target.closest('[data-open-lightbox]');
     if (lightboxTrigger) {
       const dateStr = lightboxTrigger.dataset.openLightbox;
@@ -930,10 +1207,40 @@ function bindEvents() {
     }
   });
 
+  // Calendar popover controls
+  els.mobileCalendarBtn?.addEventListener('click', openCalendar);
+  els.desktopCalendarBtn?.addEventListener('click', openCalendar);
+  els.calCloseBtn?.addEventListener('click', closeCalendar);
+  els.calPrevMonth?.addEventListener('click', () => shiftCalendarMonth(-1));
+  els.calNextMonth?.addEventListener('click', () => shiftCalendarMonth(1));
+  els.calendarBackdrop?.addEventListener('click', (e) => {
+    if (e.target === els.calendarBackdrop) closeCalendar();
+  });
+
+  els.calQuickMonths?.addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-cal-ym]');
+    if (!chip) return;
+    const [y, m] = chip.dataset.calYm.split('-').map(Number);
+    state.calendar = { year: y, month: m - 1 };
+    renderCalendar();
+  });
+
+  els.calGrid?.addEventListener('click', (e) => {
+    const cell = e.target.closest('[data-cal-date]');
+    if (!cell) return;
+    const dateStr = cell.dataset.calDate;
+    closeCalendar();
+    const targetEl = document.getElementById(`day-${dateStr}`);
+    if (targetEl) {
+      targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  });
+
   // Sort toggle
   const toggleSort = () => {
     state.sortOrder = state.sortOrder === 'desc' ? 'asc' : 'desc';
     renderAll();
+    startSubtlePencilBreath();
   };
   els.sortToggleBtn.addEventListener('click', toggleSort);
   els.mobileSortBtn.addEventListener('click', toggleSort);
@@ -968,6 +1275,8 @@ function bindEvents() {
       if (e.key === 'Escape') closeLightbox();
       else if (e.key === 'ArrowLeft') stepLightbox(-1);
       else if (e.key === 'ArrowRight') stepLightbox(1);
+    } else if (!els.calendarBackdrop.hidden && e.key === 'Escape') {
+      closeCalendar();
     } else if (!els.addModal.hidden && e.key === 'Escape') {
       closeAddModal();
     }
@@ -1022,6 +1331,7 @@ async function init() {
     }
 
     renderAll();
+    startSubtlePencilBreath();
   } catch (err) {
     console.error('Failed to load timeline data:', err);
     els.journalStream.innerHTML =

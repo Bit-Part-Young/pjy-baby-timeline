@@ -147,6 +147,15 @@ def main():
     existing = load_existing()
     existing_days = {d["date"]: d for d in existing.get("days", []) if "date" in d}
 
+    notes_file = DATA_DIR / "notes.json"
+    notes_data = {}
+    if notes_file.exists():
+        try:
+            notes_data = json.loads(notes_file.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    notes_days = notes_data.get("days", {})
+
     grouped: dict[str, list[dict]] = {}
 
     if not PHOTOS_DIR.exists():
@@ -174,6 +183,10 @@ def main():
         }
         grouped.setdefault(meta["date"], []).append(photo_entry)
 
+    for date_str, meta_note in notes_days.items():
+        if meta_note.get("milestone") and date_str not in grouped:
+            grouped[date_str] = []
+
     sorted_dates = sorted(grouped.keys(), reverse=True)
     birth_date = existing.get("birthDate") or (sorted_dates[-1] if sorted_dates else "2026-09-08")
 
@@ -181,6 +194,7 @@ def main():
     for date_str in sorted_dates:
         photos = sorted(grouped[date_str], key=lambda p: p["timestamp"])
         prev = existing_days.get(date_str, {})
+        note_cfg = notes_days.get(date_str, {})
         seed = SEED_META.get(date_str, {})
 
         # Preserve per-photo captions if previously customized
@@ -189,15 +203,17 @@ def main():
             if prev_captions.get(p["filename"]):
                 p["caption"] = prev_captions[p["filename"]]
 
-        days.append(
-            {
-                "date": date_str,
-                "title": prev.get("title") or seed.get("title") or f"{date_str.replace('-', '.')} 的瞬间",
-                "note": prev.get("note") or seed.get("note") or "",
-                "highlight": prev.get("highlight") or seed.get("highlight") or "",
-                "photos": photos,
-            }
-        )
+        entry = {
+            "date": date_str,
+            "title": note_cfg.get("title") or prev.get("title") or seed.get("title") or f"{date_str.replace('-', '.')} 的瞬间",
+            "note": note_cfg.get("note") or prev.get("note") or seed.get("note") or "",
+            "highlight": note_cfg.get("highlight") or prev.get("highlight") or seed.get("highlight") or "",
+            "photos": photos,
+        }
+        milestone = note_cfg.get("milestone") or prev.get("milestone")
+        if milestone:
+            entry["milestone"] = milestone
+        days.append(entry)
 
     payload = {
         "babyName": existing.get("babyName") or "Baby",

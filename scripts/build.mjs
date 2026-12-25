@@ -272,6 +272,13 @@ async function buildTimelineFromR2(notes) {
     );
   }
 
+  // Include milestone-only dates from notes.json even if photos haven't been uploaded yet
+  for (const [dateStr, dayMeta] of Object.entries(notes.days || {})) {
+    if (dayMeta?.milestone && !grouped.has(dateStr)) {
+      grouped.set(dateStr, []);
+    }
+  }
+
   const sortedDates = Array.from(grouped.keys()).sort((a, b) => b.localeCompare(a));
   const birthDate = notes.birthDate || sortedDates[sortedDates.length - 1] || '2026-09-08';
 
@@ -286,13 +293,17 @@ async function buildTimelineFromR2(notes) {
       if (captionsMap[p.filename]) p.caption = captionsMap[p.filename];
     });
 
-    return {
+    const entry = {
       date: dateStr,
       title: dayMeta.title || `${dateStr.replace(/-/g, '.')} 的瞬间`,
       note: dayMeta.note || '',
       highlight: dayMeta.highlight || '',
       photos,
     };
+    if (dayMeta.milestone) {
+      entry.milestone = dayMeta.milestone;
+    }
+    return entry;
   });
 
   return {

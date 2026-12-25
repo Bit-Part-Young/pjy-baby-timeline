@@ -7,6 +7,8 @@
   --ink-muted: #8a8378;
   --crayon-red: #c94c34;
   --crayon-red-soft: rgba(201, 76, 52, 0.14);
+  --milestone-gold: #c8913a;
+  --milestone-gold-soft: rgba(200, 145, 58, 0.14);
   --pencil-charcoal: #48443e;
   --hairline: rgba(36, 33, 29, 0.14);
   --shadow-soft: 0 10px 28px rgba(42, 36, 28, 0.09), 0 2px 6px rgba(42, 36, 28, 0.05);
@@ -87,6 +89,41 @@ body {
   margin-bottom: 14px;
 }
 
+.rail-header-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 248px;
+}
+
+.calendar-trigger-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--hairline);
+  background: rgba(250, 248, 243, 0.72);
+  color: var(--ink-secondary);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
+}
+
+.calendar-trigger-pill:hover {
+  border-color: var(--crayon-red);
+  color: var(--crayon-red);
+  background: var(--card-matte);
+}
+
+.cal-caret {
+  font-size: 10px;
+  opacity: 0.7;
+}
+
 .site-title {
   margin: 0;
   font-size: 18px;
@@ -104,10 +141,9 @@ body {
 
 .sketch-timeline-wrap {
   position: relative;
-  width: 320px;
+  width: 340px;
   min-height: 440px;
-  overflow-y: auto;
-  scrollbar-width: none;
+  overflow: visible;
 }
 
 .sketch-timeline-wrap::-webkit-scrollbar {
@@ -189,6 +225,66 @@ body {
   font-weight: 500;
 }
 
+.label-milestone-tag {
+  display: inline-block;
+  margin-top: 3px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--milestone-gold-soft);
+  border: 1px dashed rgba(200, 145, 58, 0.55);
+  color: #9e6b1e;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* =========================================
+   Subtle Hand-Drawn Timeline Micro-Animations
+   ========================================= */
+.timeline-arrow-float {
+  animation: arrowFloat 4.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes arrowFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(3.2px); }
+}
+
+.node-active-halo {
+  animation: nodeBreathe 3.6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes nodeBreathe {
+  0%, 100% { opacity: 0.26; transform: scale(1); }
+  50% { opacity: 0.55; transform: scale(1.24); }
+}
+
+.node-milestone-aura {
+  animation: milestoneSparkle 4.5s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes milestoneSparkle {
+  0%, 100% { opacity: 0.45; transform: scale(1) rotate(0deg); }
+  50% { opacity: 0.92; transform: scale(1.1) rotate(10deg); }
+}
+
+.node-circle-path {
+  transition: stroke 0.3s ease, stroke-width 0.3s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.node-circle-path.is-active-node {
+  transform: scale(1.12);
+}
+
 /* Rail footer */
 .rail-footer {
   margin-top: 20px;
@@ -249,7 +345,8 @@ body {
 }
 
 .day-entry {
-  scroll-margin-top: 56px;
+  position: relative;
+  scroll-margin-top: 64px;
   opacity: 0;
   transform: translateY(14px);
   transition: opacity 0.6s ease, transform 0.6s ease;
@@ -258,6 +355,357 @@ body {
 .day-entry.is-visible {
   opacity: 1;
   transform: translateY(0);
+}
+
+/* Milestone Stamp & Confetti Layer */
+.entry-title-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.milestone-stamp {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px dashed rgba(200, 145, 58, 0.7);
+  background: linear-gradient(135deg, rgba(250, 245, 232, 0.95), rgba(246, 234, 208, 0.72));
+  color: #9b6618;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.milestone-stamp:hover {
+  transform: translateY(-1px) rotate(-1.2deg);
+  border-color: var(--crayon-red);
+  box-shadow: 0 4px 12px rgba(200, 145, 58, 0.2);
+}
+
+.milestone-stamp-star {
+  color: var(--milestone-gold);
+  animation: stampTwinkle 2.8s ease-in-out infinite;
+}
+
+@keyframes stampTwinkle {
+  0%, 100% { opacity: 0.65; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.22); }
+}
+
+.confetti-layer {
+  position: absolute;
+  inset: -18px -12px 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 15;
+}
+
+.confetti-piece {
+  position: absolute;
+  top: 0;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: confettiDrift var(--dur, 2.8s) cubic-bezier(0.2, 0.65, 0.35, 1) var(--delay, 0s) forwards;
+}
+
+.confetti-rect {
+  width: var(--w, 6px);
+  height: var(--h, 4px);
+  border-radius: 1.5px;
+  background: var(--color, #d49b4b);
+}
+
+.confetti-star {
+  font-size: var(--size, 11px);
+  color: var(--color, #d49b4b);
+  line-height: 1;
+}
+
+@keyframes confettiDrift {
+  0% {
+    opacity: 0;
+    transform: translate(0, 8px) rotate(0deg) scale(0.75);
+  }
+  14% {
+    opacity: 0.92;
+  }
+  75% {
+    opacity: 0.72;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx, 18px), var(--dy, 170px)) rotate(var(--rot, 160deg)) scale(0.95);
+  }
+}
+
+/* Warm celebratory card when a milestone day doesn't have photos yet */
+.milestone-placeholder-card {
+  max-width: 380px;
+  padding: 26px 24px;
+  border-radius: var(--radius-print);
+  background:
+    radial-gradient(circle at 85% 20%, rgba(200, 145, 58, 0.12), transparent 55%),
+    var(--card-matte);
+  border: 1px dashed rgba(200, 145, 58, 0.5);
+  box-shadow: var(--shadow-soft);
+  text-align: center;
+}
+
+.milestone-placeholder-kicker {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--milestone-gold);
+  font-weight: 600;
+}
+
+.milestone-placeholder-headline {
+  margin: 8px 0 6px;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink-primary);
+}
+
+.milestone-placeholder-sub {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+
+/* =========================================
+   Collapsible Mini Calendar Popover
+   ========================================= */
+.calendar-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 220;
+  background: rgba(28, 25, 22, 0.24);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 72px 16px 24px;
+  animation: fadeIn 0.18s ease;
+}
+
+.calendar-backdrop[hidden] {
+  display: none;
+}
+
+.calendar-popover {
+  width: 100%;
+  max-width: 332px;
+  background: var(--bg-paper-light);
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  padding: 16px 16px 14px;
+  box-shadow: 0 20px 50px rgba(32, 28, 22, 0.18);
+  animation: popDown 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes popDown {
+  from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.cal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.cal-month-title {
+  flex: 1;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-primary);
+}
+
+.cal-nav-btn,
+.cal-close-btn {
+  background: none;
+  border: 1px solid transparent;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  font-size: 13px;
+  display: grid;
+  place-items: center;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.cal-nav-btn:hover,
+.cal-close-btn:hover {
+  background: rgba(36, 33, 29, 0.06);
+  color: var(--ink-primary);
+}
+
+.cal-quick-months {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.cal-month-chip {
+  background: transparent;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-family: inherit;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.cal-month-chip:hover {
+  border-color: var(--crayon-red);
+  color: var(--crayon-red);
+}
+
+.cal-month-chip.is-current {
+  background: var(--crayon-red-soft);
+  border-color: var(--crayon-red);
+  color: var(--crayon-red);
+  font-weight: 500;
+}
+
+.cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  font-size: 11px;
+  color: var(--ink-muted);
+  margin-bottom: 6px;
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+}
+
+.cal-cell {
+  position: relative;
+  height: 38px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0;
+}
+
+.cal-cell.is-empty {
+  pointer-events: none;
+}
+
+.cal-cell.has-entry {
+  color: var(--ink-primary);
+  font-weight: 500;
+  cursor: pointer;
+  background: rgba(250, 248, 243, 0.72);
+  border-color: rgba(36, 33, 29, 0.08);
+  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.cal-cell.has-entry:hover {
+  border-color: var(--crayon-red);
+  background: var(--card-matte);
+  transform: translateY(-1px);
+}
+
+.cal-cell.is-active-date {
+  border-color: var(--crayon-red);
+  background: var(--crayon-red-soft);
+  color: var(--crayon-red);
+  font-weight: 600;
+}
+
+.cal-cell-dot {
+  width: 4.5px;
+  height: 4.5px;
+  border-radius: 50%;
+  background: var(--crayon-red);
+}
+
+.cal-cell-star {
+  font-size: 9px;
+  line-height: 1;
+  color: var(--milestone-gold);
+}
+
+.cal-cell-count {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  font-size: 8.5px;
+  color: var(--crayon-red);
+  font-weight: 600;
+}
+
+.cal-legend {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--hairline);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.cal-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.legend-dot {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--crayon-red);
+}
+
+.legend-star {
+  font-style: normal;
+  color: var(--milestone-gold);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timeline-arrow-float,
+  .node-active-halo,
+  .node-milestone-aura,
+  .milestone-stamp-star,
+  .confetti-piece {
+    animation: none !important;
+  }
 }
 
 /* Editorial hairline header (inspired by PhonePe block in reference) */
@@ -873,38 +1321,39 @@ body {
     position: sticky;
     top: 0;
     z-index: 60;
-    background: rgba(236, 232, 223, 0.92);
+    background: rgba(236, 232, 223, 0.94);
     backdrop-filter: blur(10px);
     border-bottom: 1px solid var(--hairline);
-    padding: 14px 20px 10px;
+    padding: 11px 16px;
   }
 
   .mobile-header-top {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
-    margin-bottom: 10px;
+    gap: 8px;
   }
 
   .mobile-brand {
     display: flex;
     align-items: baseline;
-    gap: 8px;
+    gap: 6px;
   }
 
   .mobile-title {
-    font-size: 16px;
+    font-size: 15.5px;
     font-weight: 600;
   }
 
   .mobile-subtitle {
-    font-size: 11.5px;
+    font-size: 11px;
     color: var(--ink-muted);
   }
 
   .mobile-actions {
     display: flex;
-    gap: 12px;
+    align-items: center;
+    gap: 8px;
   }
 
   .text-btn {
@@ -915,39 +1364,6 @@ body {
     color: var(--ink-secondary);
     cursor: pointer;
     padding: 2px 4px;
-  }
-
-  .mobile-date-strip {
-    display: flex;
-    gap: 8px;
-    overflow-x: auto;
-    scrollbar-width: none;
-    padding-bottom: 2px;
-  }
-
-  .mobile-date-strip::-webkit-scrollbar {
-    display: none;
-  }
-
-  .mobile-pill {
-    flex-shrink: 0;
-    background: transparent;
-    border: 1px solid var(--hairline);
-    border-radius: 999px;
-    padding: 4px 11px;
-    font-family: inherit;
-    font-size: 12px;
-    font-variant-numeric: tabular-nums;
-    color: var(--ink-secondary);
-    cursor: pointer;
-    transition: all 0.2s ease;
-  }
-
-  .mobile-pill.is-active {
-    border-color: var(--crayon-red);
-    color: var(--crayon-red);
-    background: var(--crayon-red-soft);
-    font-weight: 500;
   }
 
   .timeline-rail {

@@ -24,20 +24,59 @@
         <span class="mobile-subtitle" id="mobileSubtitle">成长手记</span>
       </div>
       <div class="mobile-actions">
+        <button class="calendar-trigger-pill" id="mobileCalendarBtn" type="button" aria-expanded="false" aria-controls="calendarPopover">
+          <svg class="cal-icon" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="3" width="12" height="11" rx="2" />
+            <path d="M5 1.8v2.4M11 1.8v2.4M2 6.5h12" />
+          </svg>
+          <span id="mobileCalendarLabel">2026年12月</span>
+          <span class="cal-caret" aria-hidden="true">▾</span>
+        </button>
         <button class="text-btn" id="mobileSortBtn" type="button" title="切换排序">倒序</button>
         <button class="text-btn" id="mobileAddBtn" type="button" title="本地预览添加照片">+ 照片</button>
       </div>
     </div>
-    <nav class="mobile-date-strip" id="mobileDateStrip" aria-label="日期导航"></nav>
   </header>
+
+  <!-- Collapsible Mini Calendar Popover (Desktop & Mobile) -->
+  <div class="calendar-backdrop" id="calendarBackdrop" hidden>
+    <div class="calendar-popover" id="calendarPopover" role="dialog" aria-modal="true" aria-label="按日历跳转日期">
+      <div class="cal-header">
+        <button class="cal-nav-btn" id="calPrevMonth" type="button" aria-label="上个月">←</button>
+        <span class="cal-month-title" id="calMonthTitle">2026年12月</span>
+        <button class="cal-nav-btn" id="calNextMonth" type="button" aria-label="下个月">→</button>
+        <button class="cal-close-btn" id="calCloseBtn" type="button" aria-label="关闭日历">✕</button>
+      </div>
+      <div class="cal-quick-months" id="calQuickMonths"></div>
+      <div class="cal-weekdays" aria-hidden="true">
+        <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+      <div class="cal-legend">
+        <span><i class="legend-dot"></i> 有记录</span>
+        <span><i class="legend-star">✦</i> 里程碑</span>
+      </div>
+    </div>
+  </div>
 
   <div class="page-shell">
     <!-- Left sticky column: Hand-drawn winding timeline -->
     <aside class="timeline-rail" aria-label="成长时间线">
       <div class="rail-inner">
         <header class="rail-header">
-          <h1 class="site-title" id="siteTitle">Baby’s Log</h1>
-          <p class="site-subtitle" id="siteSubtitle">成长手记</p>
+          <div class="rail-header-row">
+            <div>
+              <h1 class="site-title" id="siteTitle">Baby’s Log</h1>
+              <p class="site-subtitle" id="siteSubtitle">成长手记</p>
+            </div>
+            <button class="calendar-trigger-pill desktop-cal-btn" id="desktopCalendarBtn" type="button" aria-expanded="false" aria-controls="calendarPopover" title="按月历快速跳转">
+              <svg class="cal-icon" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="2" y="3" width="12" height="11" rx="2" />
+                <path d="M5 1.8v2.4M11 1.8v2.4M2 6.5h12" />
+              </svg>
+              <span>日历</span>
+            </button>
+          </div>
         </header>
 
         <div class="sketch-timeline-wrap" id="sketchTimelineWrap">
@@ -52,6 +91,7 @@
               <!-- Hand-drawn crayon / charcoal stroke filter -->
               <filter id="crayon-texture" x="-15%" y="-8%" width="130%" height="116%">
                 <feTurbulence
+                  id="crayonTurbulence"
                   type="fractalNoise"
                   baseFrequency="0.65"
                   numOctaves="3"
@@ -59,6 +99,7 @@
                   result="noise"
                 />
                 <feDisplacementMap
+                  id="crayonDisplacement"
                   in="SourceGraphic"
                   in2="noise"
                   scale="2.3"
