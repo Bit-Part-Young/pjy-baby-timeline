@@ -1,0 +1,17 @@
+# Environment secrets
+.env
+.env.local
+.env.*.local
+
+# Dependencies & build output
+node_modules/
+dist/
+
+# Local raw / cached photos & generated manifest (stored in Cloudflare R2 instead of Git)
+photos/
+photos-web/
+data/timeline.json
+
+# OS & editor files
+.DS_Store
+Thumbs.db

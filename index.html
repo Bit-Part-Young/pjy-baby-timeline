@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Baby’s Log — 成长手记</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Subtle paper grain overlay -->
+  <div class="paper-grain" aria-hidden="true"></div>
+
+  <!-- Mobile compact sticky header -->
+  <header class="mobile-header" id="mobileHeader">
+    <div class="mobile-header-top">
+      <div class="mobile-brand">
+        <span class="mobile-title" id="mobileTitle">Baby’s Log</span>
+        <span class="mobile-subtitle" id="mobileSubtitle">成长手记</span>
+      </div>
+      <div class="mobile-actions">
+        <button class="text-btn" id="mobileSortBtn" type="button" title="切换排序">倒序</button>
+        <button class="text-btn" id="mobileAddBtn" type="button" title="本地预览添加照片">+ 照片</button>
+      </div>
+    </div>
+    <nav class="mobile-date-strip" id="mobileDateStrip" aria-label="日期导航"></nav>
+  </header>
+
+  <div class="page-shell">
+    <!-- Left sticky column: Hand-drawn winding timeline -->
+    <aside class="timeline-rail" aria-label="成长时间线">
+      <div class="rail-inner">
+        <header class="rail-header">
+          <h1 class="site-title" id="siteTitle">Baby’s Log</h1>
+          <p class="site-subtitle" id="siteSubtitle">成长手记</p>
+        </header>
+
+        <div class="sketch-timeline-wrap" id="sketchTimelineWrap">
+          <svg
+            id="timelineSvg"
+            class="timeline-svg"
+            viewBox="0 0 320 520"
+            preserveAspectRatio="xMidYMin meet"
+            aria-hidden="true"
+          >
+            <defs>
+              <!-- Hand-drawn crayon / charcoal stroke filter -->
+              <filter id="crayon-texture" x="-15%" y="-8%" width="130%" height="116%">
+                <feTurbulence
+                  type="fractalNoise"
+                  baseFrequency="0.65"
+                  numOctaves="3"
+                  seed="7"
+                  result="noise"
+                />
+                <feDisplacementMap
+                  in="SourceGraphic"
+                  in2="noise"
+                  scale="2.3"
+                  xChannelSelector="R"
+                  yChannelSelector="G"
+                />
+              </filter>
+
+              <!-- Slightly softer texture for node circles -->
+              <filter id="node-texture" x="-25%" y="-25%" width="150%" height="150%">
+                <feTurbulence
+                  type="fractalNoise"
+                  baseFrequency="0.8"
+                  numOctaves="2"
+                  seed="3"
+                  result="noise"
+                />
+                <feDisplacementMap
+                  in="SourceGraphic"
+                  in2="noise"
+                  scale="1.4"
+                  xChannelSelector="R"
+                  yChannelSelector="G"
+                />
+              </filter>
+            </defs>
+
+            <!-- Base charcoal pencil path -->
+            <g id="basePathGroup" filter="url(#crayon-texture)"></g>
+            <!-- Active terracotta crayon progress path -->
+            <g id="progressPathGroup" filter="url(#crayon-texture)"></g>
+            <!-- Hand-drawn node circles -->
+            <g id="nodesGroup" filter="url(#node-texture)"></g>
+          </svg>
+
+          <!-- Interactive HTML labels aligned to the SVG nodes -->
+          <div class="timeline-labels" id="timelineLabels"></div>
+        </div>
+
+        <footer class="rail-footer">
+          <div class="rail-stats" id="railStats"></div>
+          <div class="rail-controls">
+            <button class="rail-btn" id="sortToggleBtn" type="button">
+              <span id="sortToggleLabel">最新优先</span>
+            </button>
+            <span class="rail-dot" aria-hidden="true">·</span>
+            <button class="rail-btn" id="addPhotoBtn" type="button">+ 添加预览</button>
+            <input
+              type="file"
+              id="photoFileInput"
+              accept="image/*"
+              multiple
+              hidden
+            />
+          </div>
+        </footer>
+      </div>
+    </aside>
+
+    <!-- Right scrollable column: Warm editorial journal stream -->
+    <main class="journal-stream" id="journalStream">
+      <div class="stream-loading">正在展开成长手记…</div>
+    </main>
+  </div>
+
+  <!-- Local photo add modal (lets user choose exact date to test/preview same-day stacking) -->
+  <div class="modal-backdrop" id="addModal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="addModalTitle">
+      <div class="modal-header">
+        <h2 class="modal-title" id="addModalTitle">添加照片到时间线</h2>
+        <button class="icon-btn" id="closeAddModalBtn" type="button" aria-label="关闭">✕</button>
+      </div>
+      <p class="modal-desc">
+        选择同一天即可预览多张照片的<strong>叠放效果</strong>（仅在当前浏览器本地预览；放入 <code>./photos</code> 并运行 <code>python3 sync_photos.py</code> 可永久保存）。
+      </p>
+      <div class="modal-field">
+        <label class="modal-label" for="addDateInput">归属日期</label>
+        <input class="modal-input" type="date" id="addDateInput" />
+      </div>
+      <div class="modal-field">
+        <label class="modal-label" for="addNoteInput">一句话记录（可选）</label>
+        <input
+          class="modal-input"
+          type="text"
+          id="addNoteInput"
+          placeholder="例如：今天笑得好开心"
+        />
+      </div>
+      <div class="modal-preview-list" id="addPreviewList"></div>
+      <div class="modal-actions">
+        <button class="btn-secondary" id="cancelAddBtn" type="button">取消</button>
+        <button class="btn-primary" id="confirmAddBtn" type="button">加入时间线</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Serene Fullscreen Lightbox -->
+  <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="查看大图">
+    <button class="lightbox-close" id="lightboxClose" type="button" aria-label="关闭">✕</button>
+    <button class="lightbox-nav lightbox-prev" id="lightboxPrev" type="button" aria-label="上一张">←</button>
+    <figure class="lightbox-stage">
+      <img class="lightbox-img" id="lightboxImg" src="" alt="" />
+      <figcaption class="lightbox-caption" id="lightboxCaption"></figcaption>
+    </figure>
+    <button class="lightbox-nav lightbox-next" id="lightboxNext" type="button" aria-label="下一张">→</button>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
